@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Shutterline: free AI portrait retouching that runs entirely on your iPhone and iPad.">
+<title>Shutterline — Free AI portrait retouching on your iPhone</title>
+<style>
+  :root {
+    --sky: #bfe7ff;
+    --sky-2: #e9f8ff;
+    --grass: #7ccf4f;
+    --dirt: #b8692e;
+    --dirt-d: #8c4a1c;
+    --ink: #1d2433;
+    --muted: #5b6475;
+    --yellow: #ffc83d;
+    --blue: #3b82f6;
+    --green: #22a35a;
+    --red: #e5484d;
+    --purple: #8b5cf6;
+    --white: #ffffff;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    color: var(--ink); background: var(--sky-2); line-height: 1.5; overflow-x: hidden;
+  }
+  h1, h2, h3 { line-height: 1.1; font-weight: 900; }
+  button { font: inherit; cursor: pointer; border: 0; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  .btn {
+    display: inline-block; padding: 14px 26px; border-radius: 14px;
+    font-weight: 900; font-size: 17px; color: var(--ink); background: var(--yellow);
+    box-shadow: 0 6px 0 #c99a1a; text-decoration: none; transition: transform .08s, box-shadow .08s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #c99a1a; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c99a1a; }
+  .btn.ghost { background: var(--white); box-shadow: 0 6px 0 #c9d2e0; }
+  .btn.ghost:active { box-shadow: 0 2px 0 #c9d2e0; }
+  .btn.small { padding: 9px 16px; font-size: 14px; box-shadow: 0 4px 0 #c99a1a; border-radius: 10px; }
+
+  .bubble {
+    display: inline-block; background: var(--white); border: 3px solid var(--ink);
+    border-radius: 16px; padding: 8px 14px; font-weight: 800; font-size: 15px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .step-head { text-align: center; margin-bottom: 36px; }
+  .step-head .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--white);
+    font-weight: 900; margin-bottom: 10px;
+  }
+  .step-head h2 { font-size: clamp(30px, 5vw, 46px); }
+  .step-head p { color: var(--muted); font-size: 18px; margin-top: 8px; }
+  section.step { padding: 80px 0; }
+  .card {
+    background: var(--white); border: 3px solid var(--ink); border-radius: var(--radius);
+    box-shadow: 5px 5px 0 var(--ink); padding: 18px;
+  }
+
+  /* Nav */
+  nav {
+    position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92);
+    backdrop-filter: blur(6px); border-bottom: 3px solid var(--ink);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { font-weight: 900; font-size: 22px; color: var(--ink); text-decoration: none; }
+  .logo span { color: var(--blue); }
+  nav .links { display: flex; gap: 18px; }
+  nav .links a { color: var(--ink); text-decoration: none; font-weight: 700; font-size: 15px; }
+  nav .links a:hover { color: var(--blue); }
+
+  /* Hero */
+  .hero {
+    position: relative; overflow: hidden; text-align: center; padding: 70px 0 0;
+    background: linear-gradient(var(--sky) 0%, var(--sky-2) 70%); min-height: 620px;
+  }
+  .cloud {
+    position: absolute; width: 150px; height: 46px; background: var(--white);
+    border-radius: 999px; animation: drift 14s ease-in-out infinite alternate;
+  }
+  .cloud::before, .cloud::after { content: ""; position: absolute; background: var(--white); border-radius: 50%; }
+  .cloud::before { width: 70px; height: 70px; left: 24px; top: -30px; }
+  .cloud::after { width: 90px; height: 90px; left: 70px; top: -44px; }
+  .c1 { top: 60px; left: 6%; }
+  .c2 { top: 130px; right: 8%; animation-duration: 18s; }
+  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(40px); } }
+
+  .hero .badge {
+    display: inline-block; background: var(--ink); color: var(--white); font-weight: 900;
+    padding: 6px 14px; border-radius: 999px; font-size: 14px; margin-bottom: 16px; position: relative;
+  }
+  .hero h1 { font-size: clamp(40px, 7vw, 74px); position: relative; }
+  .hero h1 em { font-style: normal; color: var(--red); }
+  .hero .sub { font-size: clamp(18px, 2.4vw, 22px); margin: 18px auto 30px; max-width: 620px; font-weight: 700; position: relative; }
+  .hero .ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; position: relative; }
+  .floaters { position: relative; height: 90px; margin-top: 30px; }
+  .floaters .bubble { position: absolute; }
+  .f1 { left: 8%; top: 0; animation: bob 3s ease-in-out infinite; }
+  .f2 { left: 30%; top: 40px; animation: bob 3.6s ease-in-out infinite; }
+  .f3 { right: 30%; top: 4px; animation: bob 2.8s ease-in-out infinite; }
+  .f4 { right: 8%; top: 46px; animation: bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px); } }
+  .ground {
+    height: 150px; margin-top: 10px; position: relative; border-top: 3px solid var(--ink);
+    background: linear-gradient(var(--grass) 0 26px, transparent 26px), linear-gradient(var(--dirt) 26px, var(--dirt) 100%);
+  }
+
+  /* 1. Pick photos */
+  .pick { background: var(--sky-2); }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; }
+  .pick-card { text-align: center; }
+  .pick-card .icon { font-size: 40px; margin-bottom: 8px; }
+  .pick-card h3 { font-size: 20px; margin-bottom: 6px; }
+  .pick-card p { color: var(--muted); font-size: 15px; }
+
+  /* 2. Retouch tools */
+  .tools { background: linear-gradient(#fff, #fff3d6); }
+  .tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+  .tool-card { display: flex; flex-direction: column; gap: 10px; }
+  .tool-card .top { display: flex; align-items: center; gap: 10px; }
+  .tool-card .ico {
+    width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--ink);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
+  }
+  .tool-card h3 { font-size: 18px; }
+  .tool-card p { color: var(--muted); font-size: 14px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 13px; }
+  .slider-row input { flex: 1; accent-color: var(--blue); }
+  .slider-row output { width: 36px; text-align: right; }
+  .tool-hint { text-align: center; color: var(--muted); margin-top: 18px; font-weight: 700; }
+
+  /* 3. Whole set */
+  .batch { background: var(--sky-2); }
+  .set-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center; }
+  .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .thumb {
+    aspect-ratio: 3 / 4; border: 3px solid var(--ink); border-radius: 12px;
+    background: linear-gradient(160deg, #fbd3b5, #e9a98b 55%, #b8745c);
+    position: relative; overflow: hidden; box-shadow: 3px 3px 0 var(--ink);
+  }
+  .thumb::after {
+    content: ""; position: absolute; left: 50%; top: 40%; width: 44%; aspect-ratio: 1;
+    transform: translate(-50%, -50%); border-radius: 50%; background: #f7c9a8; opacity: .8;
+  }
+  .thumb.done { background: linear-gradient(160deg, #cdeedd, #7fd1a4 55%, #3fa673); }
+  .thumb.done::before {
+    content: "✓"; position: absolute; top: 4px; right: 6px; z-index: 1; color: var(--green);
+    font-weight: 900; font-size: 18px; background: var(--white); border-radius: 50%; width: 24px; height: 24px; text-align: center; line-height: 24px;
+  }
+  .progress-card { text-align: center; }
+  .progress-card h3 { font-size: 24px; margin-bottom: 6px; }
+  .bar { height: 22px; border: 3px solid var(--ink); border-radius: 999px; background: var(--white); overflow: hidden; margin: 14px 0; }
+  .bar div { height: 100%; width: 0%; background: var(--green); transition: width .25s; }
+  .progress-card p { color: var(--muted); font-weight: 700; }
+
+  /* 4. Privacy */
+  .privacy { background: #e8fbef; }
+  .priv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+  .priv-grid .card { text-align: center; }
+  .priv-grid .icon { font-size: 36px; }
+  .priv-grid h3 { font-size: 19px; margin: 8px 0 6px; }
+  .priv-grid p { color: var(--muted); font-size: 15px; }
+
+  /* 5. Export */
+  .export { background: var(--white); }
+  .export-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .sheet {
+    background: var(--white); border: 3px solid var(--ink); border-radius: 18px;
+    box-shadow: 6px 6px 0 var(--ink); padding: 22px; transform: rotate(-1deg);
+  }
+  .sheet h3 { font-size: 22px; border-bottom: 3px solid var(--ink); padding-bottom: 8px; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-weight: 800; margin-bottom: 14px; }
+  .field select { padding: 8px; border: 3px solid var(--ink); border-radius: 10px; font: inherit; font-weight: 700; }
+  .field input[type=range] { accent-color: var(--blue); }
+  .sheet .actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .export-copy ul { list-style: none; margin-top: 18px; }
+  .export-copy li { font-weight: 700; padding: 8px 0 8px 32px; position: relative; font-size: 17px; }
+  .export-copy li::before {
+    content: "✓"; position: absolute; left: 0; top: 7px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--green); color: var(--white); text-align: center; line-height: 22px; font-size: 13px;
+  }
+
+  /* 6. Install */
+  .install { background: linear-gradient(var(--sky-2), #dbeafe); }
+  .steps3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; counter-reset: s; }
+  .steps3 .card { position: relative; padding-top: 28px; }
+  .steps3 .card::before {
+    counter-increment: s; content: counter(s); position: absolute; top: -16px; left: 16px;
+    width: 34px; height: 34px; border-radius: 50%; background: var(--yellow); border: 3px solid var(--ink);
+    font-weight: 900; text-align: center; line-height: 28px;
+  }
+  .steps3 p { color: var(--muted); font-size: 15px; }
+  .install-note { text-align: center; color: var(--muted); margin-top: 16px; font-weight: 700; }
+
+  /* Free */
+  .free { background: var(--yellow); text-align: center; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); padding: 80px 0; }
+  .free .big { font-size: clamp(64px, 12vw, 120px); font-weight: 900; line-height: 1; }
+  .free h2 { font-size: clamp(26px, 4vw, 38px); margin: 10px 0 18px; }
+  .perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 22px 0 28px; }
+  .perks span {
+    background: var(--white); border: 3px solid var(--ink); border-radius: 999px;
+    padding: 8px 16px; font-weight: 800; box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  footer { background: var(--ink); color: #cbd5e1; padding: 28px 0; font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  footer b { color: var(--white); }
+  footer a { color: #93c5fd; }
+
+  @media (max-width: 760px) {
+    nav .links { display: none; }
+    .set-wrap, .export-wrap { grid-template-columns: 1fr; }
+    .thumbs { grid-template-columns: repeat(3, 1fr); }
+    .floaters .f2, .floaters .f3 { display: none; }
+    section.step { padding: 60px 0; }
+    .sheet { transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a href="#top" class="logo">Shutter<span>line</span></a>
+    <div class="links">
+      <a href="#pick">Pick photos</a>
+      <a href="#tools">Retouch</a>
+      <a href="#batch">Whole set</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+    </div>
+    <a href="https://halimshahashim0303-dev.github.io/Shutterline-/" class="btn small" target="_blank" rel="noopener">Open app</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<header class="hero" id="top">
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="wrap">
+    <span class="badge">FREE · AI · iPhone &amp; iPad</span>
+    <h1>One portrait is easy.<br><em>A whole shoot</em> is where it breaks.</h1>
+    <p class="sub">Shutterline retouches your portraits with AI: smooth skin, remove blemishes, brighten eyes, reshape faces, and grade colour. It all runs on your device.</p>
+    <div class="ctas">
+      <a href="https://halimshahashim0303-dev.github.io/Shutterline-/" class="btn" target="_blank" rel="noopener">Open Shutterline</a>
+      <a href="#tools" class="btn ghost">See the tools</a>
+    </div>
+    <div class="floaters" aria-hidden="true">
+      <span class="bubble f1">Smooth skin</span>
+      <span class="bubble f2">Blemish gone</span>
+      <span class="bubble f3">Brighter eyes</span>
+      <span class="bubble f4">Colour graded</span>
+    </div>
+  </div>
+  <div class="ground"></div>
+</header>
+
+<!-- 1. PICK -->
+<section class="step pick" id="pick">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">1</span>
+      <h2>Open one photo or a whole set.</h2>
+      <p>Pick from your library in Safari. Nothing to install to start.</p>
+    </div>
+    <div class="pick-grid">
+      <div class="card pick-card">
+        <div class="icon">🖼️</div>
+        <h3>One portrait</h3>
+        <p>Open a single photo and fine-tune every detail.</p>
+      </div>
+      <div class="card pick-card">
+        <div class="icon">🗂️</div>
+        <h3>A full set</h3>
+        <p>Load a whole shoot and apply the same look to every photo.</p>
+      </div>
+      <div class="card pick-card">
+        <div class="icon">👆</div>
+        <h3>Tap to heal</h3>
+        <p>Tap a blemish and it's gone. Pinch to zoom in for detail.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. TOOLS -->
+<section class="step tools" id="tools">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">2</span>
+      <h2>Retouch like a pro. Dial in the strength.</h2>
+      <p>Move the sliders to see how much of each fix you want.</p>
+    </div>
+    <div class="tools-grid">
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#fde68a">✨</div><h3>Smooth skin</h3></div>
+        <p>Even out texture while keeping the natural look.</p>
+        <label class="slider-row">Strength <input type="range" min="0" max="100" value="60" data-out="o1"><output id="o1">60</output></label>
+      </div>
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#fecaca">🩹</div><h3>Remove blemishes</h3></div>
+        <p>Tap any spot to heal it in one touch.</p>
+        <label class="slider-row">Softness <input type="range" min="0" max="100" value="40" data-out="o2"><output id="o2">40</output></label>
+      </div>
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#bfdbfe">👁️</div><h3>Brighten eyes</h3></div>
+        <p>Lift the eyes so they catch the light.</p>
+        <label class="slider-row">Brightness <input type="range" min="0" max="100" value="50" data-out="o3"><output id="o3">50</output></label>
+      </div>
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#ddd6fe">🙂</div><h3>Reshape face</h3></div>
+        <p>Subtle shaping for jaw, cheeks and more.</p>
+        <label class="slider-row">Amount <input type="range" min="0" max="100" value="20" data-out="o4"><output id="o4">20</output></label>
+      </div>
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#fed7aa">🎨</div><h3>Colour grade</h3></div>
+        <p>Warm, cool or film-style looks in one slider.</p>
+        <label class="slider-row">Warmth <input type="range" min="0" max="100" value="55" data-out="o5"><output id="o5">55</output></label>
+      </div>
+      <div class="card tool-card">
+        <div class="top"><div class="ico" style="background:#bbf7d0">🌅</div><h3>Swap background</h3></div>
+        <p>Change the backdrop behind your subject.</p>
+        <label class="slider-row">Blend <input type="range" min="0" max="100" value="70" data-out="o6"><output id="o6">70</output></label>
+      </div>
+    </div>
+    <p class="tool-hint">Hold the compare button in the app to see the original, any time.</p>
+  </div>
+</section>
+
+<!-- 3. WHOLE SET -->
+<section class="step batch" id="batch">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">3</span>
+      <h2>Edit one, apply to the whole set.</h2>
+      <p>Tap Apply to all and watch your shoot finish.</p>
+    </div>
+    <div class="set-wrap">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="card progress-card">
+        <h3 id="progTitle">Ready to retouch</h3>
+        <div class="bar"><div id="bar"></div></div>
+        <p id="progText">0 of 12 photos done</p>
+        <button class="btn" id="applyAll" type="button" style="margin-top:8px">Apply to all</button>
+        <p style="margin-top:12px;font-size:14px">Undo and redo are always there if you change your mind.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. PRIVACY -->
+<section class="step privacy" id="privacy">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">4</span>
+      <h2>Your photos never leave your phone.</h2>
+      <p>The AI runs on your iPhone or iPad. No uploads, no waiting on a server.</p>
+    </div>
+    <div class="priv-grid">
+      <div class="card"><div class="icon">📱</div><h3>On your device</h3><p>All retouching happens right in your browser on your iPhone or iPad.</p></div>
+      <div class="card"><div class="icon">🔒</div><h3>Stays private</h3><p>Your portraits are not sent anywhere to be processed.</p></div>
+      <div class="card"><div class="icon">⚡</div><h3>Works fast</h3><p>No upload wait. Edit, compare and export straight away.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. EXPORT -->
+<section class="step export" id="export">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">5</span>
+      <h2>Export it your way.</h2>
+      <p>Choose the format and quality, then save to Photos.</p>
+    </div>
+    <div class="export-wrap">
+      <div class="sheet">
+        <h3>Export</h3>
+        <label class="field">Format
+          <select>
+            <option>JPEG (smaller file)</option>
+            <option>PNG (keeps a removed background transparent)</option>
+          </select>
+        </label>
+        <label class="field">Quality <output id="qOut">92</output>
+          <input type="range" min="60" max="100" value="92" id="qRange">
+        </label>
+        <div class="actions">
+          <button class="btn ghost small" type="button">Close</button>
+          <button class="btn small" type="button">Save to Photos</button>
+        </div>
+      </div>
+      <div class="export-copy">
+        <ul>
+          <li>JPEG for smaller files, PNG to keep transparent backgrounds</li>
+          <li>Adjust quality from 60 to 100</li>
+          <li>Export one photo or the whole set</li>
+          <li>Save straight to your Photos library</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. INSTALL -->
+<section class="step install" id="install">
+  <div class="wrap">
+    <div class="step-head">
+      <span class="num">6</span>
+      <h2>Add it to your Home Screen.</h2>
+      <p>It works like an app, with no App Store download needed.</p>
+    </div>
+    <div class="steps3">
+      <div class="card"><h3>Open in Safari</h3><p>Go to the Shutterline link in Safari on your iPhone or iPad.</p></div>
+      <div class="card"><h3>Tap Share</h3><p>Tap the share icon at the bottom of the screen.</p></div>
+      <div class="card"><h3>Add to Home Screen</h3><p>Pick "Add to Home Screen". Shutterline opens full screen next time.</p></div>
+    </div>
+    <p class="install-note">Shutterline is a web app, so the same version runs on any device with Safari.</p>
+  </div>
+</section>
+
+<!-- FREE -->
+<section class="free" id="free">
+  <div class="wrap">
+    <div class="big">Free</div>
+    <h2>Retouch your portraits with AI. At no cost.</h2>
+    <div class="perks">
+      <span>AI skin smoothing</span>
+      <span>Blemish healing</span>
+      <span>Eye brightening</span>
+      <span>Face reshaping</span>
+      <span>Colour grading</span>
+      <span>Background swap</span>
+      <span>Batch edits</span>
+    </div>
+    <a href="https://halimshahashim0303-dev.github.io/Shutterline-/" class="btn" target="_blank" rel="noopener">Open Shutterline now</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div><b>Shutterline</b> · Free AI portrait retouching for iPhone and iPad.</div>
+    <div><a href="https://github.com/halimshahashim0303-dev/Shutterline-" target="_blank" rel="noopener">Source on GitHub</a></div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Slider readouts
+  document.querySelectorAll('input[type=range][data-out]').forEach(r => {
+    const out = document.getElementById(r.dataset.out);
+    r.addEventListener('input', () => out.textContent = r.value);
+  });
+  const q = document.getElementById('qRange');
+  q.addEventListener('input', () => document.getElementById('qOut').textContent = q.value);
+
+  // Batch demo
+  const total = 12;
+  let done = 0;
+  const thumbsRoot = document.getElementById('thumbs');
+  for (let i = 0; i < total; i++) {
+    const t = document.createElement('div');
+    t.className = 'thumb';
+    thumbsRoot.appendChild(t);
+  }
+  const thumbs = thumbsRoot.children;
+  const bar = document.getElementById('bar');
+  const progText = document.getElementById('progText');
+  const progTitle = document.getElementById('progTitle');
+  const applyBtn = document.getElementById('applyAll');
+  let running = false;
+
+  function render() {
+    bar.style.width = (done / total * 100) + '%';
+    progText.textContent = done + ' of ' + total + ' photos done';
+    for (let i = 0; i < total; i++) thumbs[i].classList.toggle('done', i < done);
+  }
+
+  applyBtn.addEventListener('click', () => {
+    if (running) return;
+    if (done >= total) { done = 0; render(); }
+    running = true;
+    progTitle.textContent = 'Retouching…';
+    applyBtn.disabled = true;
+    const timer = setInterval(() => {
+      done++;
+      render();
+      if (done >= total) {
+        clearInterval(timer);
+        running = false;
+        progTitle.textContent = 'All done ✓';
+        applyBtn.disabled = false;
+        applyBtn.textContent = 'Run again';
+      }
+    }, 280);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
