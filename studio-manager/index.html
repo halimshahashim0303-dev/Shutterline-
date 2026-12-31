@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Studio Manager — Leads, bookings, contracts & payments</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --ink: #1d2433; --muted: #6b7385; --line: #e3e7ef;
+    --accent: #3b82f6; --green: #16a34a; --red: #dc2626; --amber: #d97706; --purple: #7c3aed;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { background: var(--ink); color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: #aab2c5; font-size: 13px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 14px; position: sticky; top: 0; z-index: 5; }
+  nav button { background: none; border: 0; padding: 9px 14px; border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--ink); color: #fff; }
+  main { max-width: 1100px; margin: 20px auto; padding: 0 16px 60px; }
+  h2 { font-size: 20px; margin: 4px 0 14px; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  .grid { display: grid; gap: 14px; }
+  .stats { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .stat, .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .stat .v { font-size: 26px; font-weight: 800; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .cols { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .item:last-child { border-bottom: 0; }
+  .item .info { flex: 1; min-width: 180px; }
+  .item .info b { display: block; }
+  .item .info small { color: var(--muted); }
+  .empty { color: var(--muted); padding: 10px 0; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
+  .p-new { background: var(--accent); } .p-call { background: var(--amber); } .p-booked { background: var(--green); } .p-lost { background: #9ca3af; }
+  .p-sent { background: var(--accent); } .p-paid { background: var(--green); } .p-late { background: var(--red); }
+  .p-signed { background: var(--green); } .p-unsigned { background: var(--red); }
+  button.act, .act { border: 1px solid var(--line); background: #fff; padding: 7px 12px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); white-space: nowrap; }
+  button.act:hover { border-color: var(--accent); color: var(--accent); }
+  button.act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.act.danger:hover { border-color: var(--red); color: var(--red); }
+  select, input, textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  form.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+  form.form .wide { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  .right { text-align: right; }
+  .note { color: var(--muted); font-size: 13px; }
+  .check { display: flex; align-items: center; gap: 6px; flex-direction: row; font-weight: 600; color: var(--ink); }
+  .check input { width: auto; }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Studio Manager</h1>
+    <div class="sub">Leads · bookings · contracts · deliveries · payments. Saved on this device.</div>
+  </div>
+  <div class="sub" id="today"></div>
+</header>
+
+<nav>
+  <button data-view="dash" class="on">Dashboard</button>
+  <button data-view="leads">Leads</button>
+  <button data-view="jobs">Jobs</button>
+  <button data-view="invoices">Invoices</button>
+  <button data-view="data">Backup</button>
+</nav>
+
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+(function () {
+  // ---------- Storage ----------
+  const KEY = 'studio-manager-v1';
+  const STAGES_JOB = ['shoot', 'edit', 'review', 'approved', 'delivered'];
+  const JOB_LABELS = { shoot: 'Shoot booked', edit: 'Editing', review: 'Client review', approved: 'Approved', delivered: 'Delivered' };
+  let db = load();
+  let view = 'dash';
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.leads && s.jobs && s.invoices) return s;
+    } catch (e) {}
+    return { leads: [], jobs: [], invoices: [] };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+  // ---------- Helpers ----------
+  const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const isoToday = () => new Date().toISOString().slice(0, 10);
+  const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const fmtDate = s => s ? new Date(s + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  const daysBetween = (a, b) => Math.round((new Date(a + 'T00:00') - new Date(b + 'T00:00')) / 86400000);
+  const invStatus = inv => inv.paid ? 'paid' : (inv.due && inv.due < isoToday() ? 'late' : 'sent');
+  const invLabel = { paid: 'PAID', late: 'LATE', sent: 'SENT' };
+  const jobById = id => db.jobs.find(j => j.id === id);
+  const toast = msg => {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  };
+
+  // ---------- Derived ----------
+  function needsYou() {
+    const items = [];
+    db.leads.filter(l => l.stage === 'new').forEach(l => items.push({
+      kind: 'New lead', text: l.name + ' · ' + (l.type || 'Shoot') + (l.date ? ' · ' + fmtDate(l.date) : ''),
+      actions: `<button class="act" data-act="lead-call" data-id="${l.id}">Mark as called</button>
+                <button class="act primary" data-act="lead-book" data-id="${l.id}">Book</button>`
+    }));
+    db.invoices.filter(i => !i.paid && invStatus(i) === 'late').forEach(i => {
+      const j = jobById(i.jobId);
+      items.push({ kind: 'Late payment', text: `${esc(j ? j.name : 'Job')} · ${esc(i.label)} ${money(i.amount)} · due ${fmtDate(i.due)}`,
+        actions: `<button class="act primary" data-act="inv-paid" data-id="${i.id}">Mark paid</button>` });
+    });
+    db.jobs.filter(j => !j.contractSigned && j.stage !== 'delivered').forEach(j => items.push({
+      kind: 'Contract', text: `${j.name} · contract not signed`,
+      actions: `<button class="act primary" data-act="job-signed" data-id="${j.id}">Mark signed</button>` }));
+    db.jobs.filter(j => j.stage === 'review').forEach(j => items.push({
+      kind: 'Waiting on client', text: `${j.name} · in client review`,
+      actions: `<button class="act primary" data-act="job-stage-next" data-id="${j.id}">Mark approved</button>` }));
+    return items;
+  }
+
+  // ---------- Views ----------
+  function viewDash() {
+    const openLeads = db.leads.filter(l => l.stage === 'new' || l.stage === 'call').length;
+    const activeJobs = db.jobs.filter(j => j.stage !== 'delivered').length;
+    const unpaid = db.invoices.filter(i => !i.paid);
+    const owed = unpaid.reduce((s, i) => s + Number(i.amount || 0), 0);
+    const lateCount = unpaid.filter(i => invStatus(i) === 'late').length;
+    const today = isoToday();
+    const upcoming = db.jobs
+      .filter(j => j.date && j.date >= today && daysBetween(j.date, today) <= 30 && j.stage !== 'delivered')
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const needs = needsYou();
+
+    return `
+      <h2>Good to see you</h2>
+      <div class="grid stats">
+        <div class="stat"><div class="v">${openLeads}</div><div class="l">Open leads</div></div>
+        <div class="stat"><div class="v">${activeJobs}</div><div class="l">Active jobs</div></div>
+        <div class="stat"><div class="v">${money(owed)}</div><div class="l">Unpaid invoices</div></div>
+        <div class="stat"><div class="v" style="color:${lateCount ? 'var(--red)' : 'inherit'}">${lateCount}</div><div class="l">Late payments</div></div>
+      </div>
+      <div class="grid cols" style="margin-top:14px">
+        <div class="panel">
+          <h3>Needs you (${needs.length})</h3>
+          ${needs.length ? needs.map(n => `
+            <div class="item">
+              <div class="info"><small>${n.kind}</small><b>${n.text}</b></div>
+              ${n.actions}
+            </div>`).join('') : '<div class="empty">All caught up ✓</div>'}
+        </div>
+        <div class="panel">
+          <h3>Next 30 days</h3>
+          ${upcoming.length ? upcoming.map(j => `
+            <div class="item">
+              <div class="info"><b>${esc(j.name)}</b><small>${esc(j.type || 'Shoot')} · ${fmtDate(j.date)} · ${JOB_LABELS[j.stage]}</small></div>
+              <span class="pill ${j.contractSigned ? 'p-signed' : 'p-unsigned'}">${j.contractSigned ? 'Signed' : 'Unsigned'}</span>
+            </div>`).join('') : '<div class="empty">No shoots in the next 30 days.</div>'}
+        </div>
+      </div>`;
+  }
+
+  function viewLeads() {
+    const group = s => db.leads.filter(l => l.stage === s);
+    const card = l => `
+      <div class="item">
+        <div class="info"><b>${esc(l.name)}</b>
+          <small>${esc(l.type || 'Shoot')} · ${fmtDate(l.date)} · ${esc(l.source || 'Unknown source')} · ${l.quote ? money(l.quote) : 'No quote'}</small>
+          ${l.note ? `<small>— ${esc(l.note)}</small>` : ''}
+        </div>
+        ${l.stage === 'new' ? `<button class="act" data-act="lead-call" data-id="${l.id}">Called</button>` : ''}
+        ${l.stage !== 'booked' && l.stage !== 'lost' ? `<button class="act primary" data-act="lead-book" data-id="${l.id}">Book</button>` : ''}
+        ${l.stage !== 'lost' && l.stage !== 'booked' ? `<button class="act danger" data-act="lead-lost" data-id="${l.id}">Lost</button>` : ''}
+        <button class="act danger" data-act="lead-delete" data-id="${l.id}" title="Delete">✕</button>
+      </div>`;
+    const section = (title, list) => `<div class="panel" style="margin-bottom:14px"><h3>${title} (${list.length})</h3>${list.length ? list.map(card).join('') : '<div class="empty">None</div>'}</div>`;
+    return `
+      <h2>Leads</h2>
+      <div class="panel" style="margin-bottom:14px">
+        <h3>Add a lead</h3>
+        <form class="form" id="leadForm">
+          <label>Name<input name="name" required></label>
+          <label>Contact (email/phone)<input name="contact"></label>
+          <label>Source
+            <select name="source"><option>Instagram</option><option>Email</option><option>Website</option><option>Referral</option><option>Other</option></select>
+          </label>
+          <label>Shoot type<input name="type" placeholder="Wedding, portrait…"></label>
+          <label>Shoot date<input type="date" name="date"></label>
+          <label>Quote ($)<input type="number" name="quote" min="0" step="1"></label>
+          <label class="wide">Note<input name="note"></label>
+          <div><button class="act primary" type="submit">Add lead</button></div>
+        </form>
+      </div>
+      ${section('New', group('new'))}
+      ${section('On the phone', group('call'))}
+      ${section('Booked', group('booked'))}
+      ${section('Lost', group('lost'))}`;
+  }
+
+  function viewJobs() {
+    const jobs = db.jobs.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (!jobs.length) return `<h2>Jobs</h2><div class="panel empty">No jobs yet. Book a lead to create one.</div>`;
+    return `
+      <h2>Jobs</h2>
+      ${jobs.map(j => {
+        const invs = db.invoices.filter(i => i.jobId === j.id);
+        const hasBalance = invs.some(i => i.label === 'Balance');
+        const balanceDue = Math.max(0, Number(j.total || 0) - invs.filter(i => i.label === 'Deposit').reduce((s, i) => s + Number(i.amount || 0), 0));
+        return `
+        <div class="panel" style="margin-bottom:14px">
+          <div class="item" style="border:0;padding-top:0">
+            <div class="info"><b>${esc(j.name)}</b>
+              <small>${esc(j.type || 'Shoot')} · ${fmtDate(j.date)} · Total ${money(j.total)}</small></div>
+            <span class="pill ${j.contractSigned ? 'p-signed' : 'p-unsigned'}">${j.contractSigned ? 'Contract signed' : 'Not signed'}</span>
+            <button class="act" data-act="job-signed" data-id="${j.id}">${j.contractSigned ? 'Unsign' : 'Mark signed'}</button>
+            <select data-act="job-stage" data-id="${j.id}" style="width:auto">
+              ${STAGES_JOB.map(s => `<option value="${s}" ${s === j.stage ? 'selected' : ''}>${JOB_LABELS[s]}</option>`).join('')}
+            </select>
+            <button class="act danger" data-act="job-delete" data-id="${j.id}" title="Delete job">✕</button>
+          </div>
+          <div class="note" style="margin-bottom:6px">Notes: ${esc(j.notes || '—')}</div>
+          ${invs.length ? `<table><tr><th>Invoice</th><th>Due</th><th class="right">Amount</th><th>Status</th><th></th></tr>
+            ${invs.map(i => `<tr><td>${esc(i.label)}</td><td>${fmtDate(i.due)}</td><td class="right">${money(i.amount)}</td>
+              <td><span class="pill p-${invStatus(i)}">${invLabel[invStatus(i)]}</span></td>
+              <td class="right"><button class="act" data-act="inv-toggle" data-id="${i.id}">${i.paid ? 'Undo paid' : 'Mark paid'}</button></td></tr>`).join('')}
+          </table>` : '<div class="empty">No invoices yet.</div>'}
+          ${!hasBalance && balanceDue > 0 ? `<div style="margin-top:10px"><button class="act" data-act="job-balance" data-id="${j.id}">Add balance invoice (${money(balanceDue)})</button></div>` : ''}
+        </div>`;
+      }).join('')}`;
+  }
+
+  function viewInvoices() {
+    const invs = db.invoices.slice().sort((a, b) => (a.due || '').localeCompare(b.due || ''));
+    const owed = invs.filter(i => !i.paid).reduce((s, i) => s + Number(i.amount || 0), 0);
+    const got = invs.filter(i => i.paid).reduce((s, i) => s + Number(i.amount || 0), 0);
+    return `
+      <h2>Invoices</h2>
+      <div class="grid stats" style="margin-bottom:14px">
+        <div class="stat"><div class="v">${money(owed)}</div><div class="l">Outstanding</div></div>
+        <div class="stat"><div class="v">${money(got)}</div><div class="l">Collected</div></div>
+      </div>
+      <div class="panel">
+        ${invs.length ? `<table>
+          <tr><th>Job</th><th>Invoice</th><th>Due</th><th class="right">Amount</th><th>Status</th><th></th></tr>
+          ${invs.map(i => { const j = jobById(i.jobId); const s = invStatus(i); return `
+            <tr><td>${esc(j ? j.name : '—')}</td><td>${esc(i.label)}</td><td>${fmtDate(i.due)}</td>
+              <td class="right">${money(i.amount)}</td>
+              <td><span class="pill p-${s}">${invLabel[s]}</span></td>
+              <td class="right"><button class="act" data-act="inv-toggle" data-id="${i.id}">${i.paid ? 'Undo paid' : 'Mark paid'}</button></td></tr>`; }).join('')}
+        </table>` : '<div class="empty">No invoices yet. Book a lead, or add a balance invoice from Jobs.</div>'}
+      </div>`;
+  }
+
+  function viewData() {
+    return `
+      <h2>Backup</h2>
+      <div class="panel" style="margin-bottom:14px">
+        <h3>Your data stays on this device</h3>
+        <p class="note">Data is saved in this browser only. Export a backup file regularly, especially before clearing browser data or switching devices.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="act primary" data-act="export">Export backup (.json)</button>
+          <button class="act" data-act="import">Import backup</button>
+          <button class="act" data-act="sample">Load sample data</button>
+          <button class="act danger" data-act="reset">Erase everything</button>
+        </div>
+      </div>
+      <div class="panel"><div class="note">Leads: ${db.leads.length} · Jobs: ${db.jobs.length} · Invoices: ${db.invoices.length}</div></div>`;
+  }
+
+  // ---------- Render ----------
+  function render() {
+    document.querySelectorAll('nav [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+    const html = { dash: viewDash, leads: viewLeads, jobs: viewJobs, invoices: viewInvoices, data: viewData }[view]();
+    document.getElementById('main').innerHTML = html;
+  }
+
+  // ---------- Actions ----------
+  const actions = {
+    'lead-call': id => { const l = db.leads.find(x => x.id === id); if (l) { l.stage = 'call'; } },
+    'lead-lost': id => { const l = db.leads.find(x => x.id === id); if (l) { l.stage = 'lost'; } },
+    'lead-delete': id => { if (confirm('Delete this lead?')) db.leads = db.leads.filter(x => x.id !== id); },
+    'lead-book': id => {
+      const l = db.leads.find(x => x.id === id); if (!l) return;
+      const total = Number(l.quote || 0);
+      const job = { id: uid(), leadId: l.id, name: l.name, type: l.type, date: l.date || '', total, contractSigned: false, stage: 'shoot', notes: l.note || '' };
+      db.jobs.push(job);
+      const depositAmt = Math.round(total * 0.5);
+      if (depositAmt > 0) db.invoices.push({ id: uid(), jobId: job.id, label: 'Deposit', amount: depositAmt, due: addDays(7), paid: false });
+      l.stage = 'booked';
+      toast('Booked. Deposit invoice created.');
+    },
+    'job-signed': id => { const j = jobById(id); if (j) j.contractSigned = !j.contractSigned; },
+    'job-stage-next': id => { const j = jobById(id); if (j) j.stage = 'approved'; },
+    'job-delete': id => { if (confirm('Delete this job and its invoices?')) { db.jobs = db.jobs.filter(j => j.id !== id); db.invoices = db.invoices.filter(i => i.jobId !== id); } },
+    'job-balance': id => {
+      const j = jobById(id); if (!j) return;
+      const deposit = db.invoices.filter(i => i.jobId === id && i.label === 'Deposit').reduce((s, i) => s + Number(i.amount || 0), 0);
+      const amt = Math.max(0, Number(j.total || 0) - deposit);
+      if (amt > 0) db.invoices.push({ id: uid(), jobId: id, label: 'Balance', amount: amt, due: j.date || addDays(14), paid: false });
+    },
+    'inv-toggle': id => { const i = db.invoices.find(x => x.id === id); if (i) { i.paid = !i.paid; i.paidDate = i.paid ? isoToday() : null; } },
+    'inv-paid': id => { const i = db.invoices.find(x => x.id === id); if (i) { i.paid = true; i.paidDate = isoToday(); } },
+    'export': () => {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'studio-backup-' + isoToday() + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
+    'import': () => document.getElementById('importFile').click(),
+    'sample': () => {
+      if (db.leads.length && !confirm('Add sample data alongside your current data?')) return;
+      const l1 = { id: uid(), name: 'Anna Reyes', contact: 'anna@example.com', source: 'Instagram', type: 'Wedding', date: addDays(40), quote: 2400, stage: 'new', note: 'Asked about package prices' };
+      const l2 = { id: uid(), name: 'Leo Park', contact: '', source: 'Email', type: 'Product shoot', date: addDays(12), quote: 900, stage: 'call', note: 'Wants a quote this week' };
+      db.leads.push(l1, l2);
+      const j = { id: uid(), leadId: null, name: 'Mia Chen', type: 'Portrait', date: addDays(5), total: 1200, contractSigned: true, stage: 'edit', notes: 'Outdoor session' };
+      db.jobs.push(j);
+      db.invoices.push({ id: uid(), jobId: j.id, label: 'Deposit', amount: 600, due: addDays(-3), paid: true, paidDate: addDays(-2) });
+      db.invoices.push({ id: uid(), jobId: j.id, label: 'Balance', amount: 600, due: addDays(-1), paid: false });
+      toast('Sample data added');
+    },
+    'reset': () => { if (confirm('Erase ALL leads, jobs and invoices on this device? This cannot be undone.')) db = { leads: [], jobs: [], invoices: [] }; }
+  };
+
+  // ---------- Events ----------
+  document.querySelector('nav').addEventListener('click', e => {
+    const b = e.target.closest('[data-view]'); if (!b) return;
+    view = b.dataset.view; render();
+  });
+
+  document.getElementById('main').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const fn = actions[b.dataset.act]; if (!fn) return;
+    fn(b.dataset.id); save(); render();
+  });
+
+  document.getElementById('main').addEventListener('change', e => {
+    const s = e.target.closest('select[data-act="job-stage"]'); if (!s) return;
+    const j = jobById(s.dataset.id); if (j) { j.stage = s.value; save(); render(); }
+  });
+
+  document.getElementById('main').addEventListener('submit', e => {
+    if (e.target.id !== 'leadForm') return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const name = String(f.get('name') || '').trim();
+    if (!name) return;
+    db.leads.push({ id: uid(), name, contact: f.get('contact') || '', source: f.get('source') || '', type: f.get('type') || '',
+      date: f.get('date') || '', quote: Number(f.get('quote') || 0), stage: 'new', note: f.get('note') || '' });
+    save(); render(); toast('Lead added');
+  });
+
+  document.getElementById('importFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data.leads || !data.jobs || !data.invoices) throw new Error('not a backup');
+      if (!confirm('Replace all current data with this backup?')) return;
+      db = data; save(); render(); toast('Backup imported');
+    } catch (err) { alert('That file is not a valid Studio Manager backup.'); }
+    e.target.value = '';
+  });
+
+  // Save after every change and re-render the header date once
+  const origSave = save;
+  document.getElementById('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  window.addEventListener('beforeunload', origSave);
+  // Persist after action handlers
+  const wrap = fn => (...a) => { const r = fn(...a); save(); return r; };
+  Object.keys(actions).forEach(k => actions[k] = wrap(actions[k]));
+
+  render();
+})();
+</script>
+</body>
+</html>
